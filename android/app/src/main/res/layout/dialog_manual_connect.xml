@@ -1,16 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingHorizontal="24dp"
-    android:paddingTop="16dp">
+    android:paddingTop="8dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Option 1 - type this phone's address in the Windows client (Connect > Connect with IP...):"
+        android:text="This phone:"
         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
     <TextView
@@ -25,8 +30,8 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:text="Option 2 - type the PC address shown in the Windows client (Connect menu):"
+        android:layout_marginTop="12dp"
+        android:text="PC address (Connect menu of the Windows client):"
         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
     <com.google.android.material.textfield.TextInputLayout
@@ -65,3 +70,5 @@
     </com.google.android.material.textfield.TextInputLayout>
 
 </LinearLayout>
+
+</ScrollView>
