@@ -266,6 +266,9 @@ class MainActivity : AppCompatActivity(), ConnectionManager.ConnectionStateCallb
             .setNegativeButton("Cancel", null)
             .create()
 
+        // Keep the fields and buttons visible above the keyboard
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val ip = binding.pcAddress.text?.toString()?.trim() ?: ""
