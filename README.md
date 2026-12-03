@@ -20,6 +20,40 @@
   </a>
 </p>
 
+> [!NOTE]
+> **This is a fork of [darusc/VCamdroid](https://github.com/darusc/VCamdroid)** that adds **manual Wi-Fi connection by IP address and port**, as an alternative to the QR code (like DroidCam).
+> All credit for VCamdroid goes to the original author. Everything else works exactly like the original project.
+
+## What's new in this fork
+
+**Connect without scanning a QR code**, in either direction:
+
+| Direction | On the phone | On the PC |
+|---|---|---|
+| **Phone → PC** *(works with the official Windows client)* | Tap **Connect with IP** and type the PC's IP and port | Read the IP and port in the **Connect** menu (default port `6969`) |
+| **PC → phone** *(DroidCam style, needs this fork's Windows client)* | The scan screen shows the phone's **Wi-Fi IP** and port (default `6970`) | **Connect > Connect with IP...** (`Ctrl+I`), type them, click **Connect** |
+
+- The last address used is remembered on both sides.
+- If a Wi-Fi connection fails, the app shows an error and waits again: no need to restart it.
+- QR code and USB (ADB) connections still work as before.
+
+### Get the APK
+The APK is built automatically by GitHub Actions:
+1. Open the [**Actions**](../../actions) tab, select **Build APK** and open the latest successful run (or click **Run workflow** to start one).
+2. Download the **VCamdroid-apk** artifact at the bottom of the page (you need to be logged in to GitHub) and unzip it.
+3. **Uninstall the official VCamdroid app first** if it is installed (the signature differs), then install the APK.
+
+> [!IMPORTANT]
+> This is a debug build, not signed with the original author's key. The Windows changes (PC → phone direction) are not built automatically: use the official Windows client and the **Phone → PC** direction, or build the client yourself (see **Development Setup** below).
+
+### Changed files
+- `android/.../MainActivity.kt`, `res/layout/activity_main.xml`, `res/layout/dialog_manual_connect.xml`: IP display, **Connect with IP** button and dialog
+- `android/.../networking/ConnectionManager.kt`, `connection/TCPConnection.kt`: the app listens on port `6970` for incoming connections from the PC
+- `windows/src/gui/manualconnectdlg.*`, `application.*`, `gui/window.*`, `net/server.*`: **Connect with IP...** dialog and outgoing connection to the phone (5 s timeout)
+- `.github/workflows/build-apk.yml`: automatic APK build
+
+---
+
 ## Table of Contents
 
 1. [**Description**](#description)
@@ -46,7 +80,7 @@ VCamdroid allows you to seamlessly use your mobile device’s camera as a virtua
 * **Multi-Device Support:** Connect multiple Android devices simultaneously and switch between them instantly.
 * **Full Camera Control:** Remotely toggle between front and back cameras, adjust resolutions, and enable flash.
 * **Image Adjustments:** Real-time controls for rotation, mirroring (flip), brightness, contrast, and saturation.
-* **Zero-Config Pairing:** Automatically connects over USB via ADB; straightforward QR code pairing for Wi-Fi.
+* **Zero-Config Pairing:** Automatically connects over USB via ADB; straightforward QR code pairing for Wi-Fi, or manual IP/port entry (from the PC or from the phone).
 
 
 ## Installation Guide
@@ -92,6 +126,14 @@ You can transfer the APK file to your phone and install it manually, or follow t
 2.  Launch the **VCamdroid Desktop Client** and select the **Connect** tab to reveal a QR Code.
 3.  Launch the **VCamdroid App** on your phone.
 4.  Point your camera at the PC screen to scan the QR code. Clicl 'connect' in the popup dialog.
+
+### Wireless Connection with IP address (no QR code)
+If you can't (or don't want to) scan the QR code, you can type the address manually, in either direction:
+
+* **PC → phone (DroidCam style):** the app displays the phone's **WiFi IP** and **port** (default `6970`) at the bottom of the scan screen. In the Windows client open **Connect > Connect with IP...** (`Ctrl+I`), type them and click **Connect**.
+* **Phone → PC:** tap **Connect with IP** in the app and type the PC address and port shown in the Windows client's **Connect** menu (default port `6969`).
+
+The last address used is remembered on both sides.
 
 If you encounter any problems check the [**Troubleshooting**](#troubleshooting) section. If the issue still persist, please [report the issue](#reporting-issues).
 
