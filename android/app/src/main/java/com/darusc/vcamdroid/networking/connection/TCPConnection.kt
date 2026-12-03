@@ -9,20 +9,36 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Wrapper around a socket to manage the TCP connection
- * @param ipAddress Remote endpoint's IPv4 address
- * @param port Remote endpoint's port
+ * @param socket An already connected socket (either opened by us or accepted from the PC)
+ * @param isOverAdb True if the connection goes through adb reverse
  * @param listener The registered listener for callbacks
  */
 class TCPConnection(
-    ipAddress: String,
-    port: Int,
+    private var socket: Socket,
     private val isOverAdb: Boolean,
     private val listener: Connection.Listener
 ) : Connection() {
 
+    /**
+     * Connect to the remote endpoint
+     * @param ipAddress Remote endpoint's IPv4 address
+     * @param port Remote endpoint's port
+     */
+    constructor(ipAddress: String, port: Int, isOverAdb: Boolean, listener: Connection.Listener) :
+            this(openSocket(ipAddress, port), isOverAdb, listener)
+
+    companion object {
+        private fun openSocket(ipAddress: String, port: Int): Socket {
+            try {
+                return Socket(ipAddress, port)
+            } catch (e: Exception) {
+                throw Connection.ConnectionFailedException("$ipAddress:$port", e.message ?: "")
+            }
+        }
+    }
+
     override val maxPacketSize = 65472
 
-    private var socket: Socket
     private var outputStream: OutputStream? = null
     private var inputStream: InputStream? = null
 
@@ -33,18 +49,17 @@ class TCPConnection(
         get() = socket.localAddress.hostAddress!!
 
     init {
+        val remote = "${socket.inetAddress?.hostAddress}:${socket.port}"
         try {
-            socket = Socket(ipAddress, port)
-
             outputStream = socket.getOutputStream()
             inputStream = socket.getInputStream()
 
-            Logger.log("TCPConnection", "Connected to $ipAddress:$port")
+            Logger.log("TCPConnection", "Connected to $remote")
 
             thread = Thread { startReceiveBytesLoop() }
             thread.start()
         } catch (e: Exception) {
-            throw ConnectionFailedException("$ipAddress:$port", e.message ?: "")
+            throw ConnectionFailedException(remote, e.message ?: "")
         }
     }
 

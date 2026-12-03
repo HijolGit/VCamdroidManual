@@ -27,10 +27,12 @@ import androidx.camera.view.PreviewView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.darusc.vcamdroid.databinding.ActivityMainBinding
+import com.darusc.vcamdroid.databinding.DialogManualConnectBinding
 import com.darusc.vcamdroid.networking.ConnectionManager
 import com.darusc.vcamdroid.util.Logger
 import com.darusc.vcamdroid.video.Camera
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.net.Inet4Address
 import java.security.Permission
 
 class MainActivity : AppCompatActivity(), ConnectionManager.ConnectionStateCallback {
@@ -45,6 +47,8 @@ class MainActivity : AppCompatActivity(), ConnectionManager.ConnectionStateCallb
 
     private val TAG = "VCamdroid"
 
+    private val ipv4Regex = Regex("""^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$""")
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         viewBinding = ActivityMainBinding.inflate(layoutInflater)
@@ -54,6 +58,8 @@ class MainActivity : AppCompatActivity(), ConnectionManager.ConnectionStateCallb
             val intent = Intent(this, LogActivity::class.java)
             startActivity(intent)
         }
+
+        viewBinding.manualConnectButton.setOnClickListener { showManualConnectDialog() }
 
         enableEdgeToEdge()
         initialize()
@@ -66,6 +72,13 @@ class MainActivity : AppCompatActivity(), ConnectionManager.ConnectionStateCallb
             camera!!.start(Size(1280, 720), CameraSelector.DEFAULT_BACK_CAMERA)
             connectWIFI()
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Don't keep the port open while the app is in background.
+        // It is reopened in onResume() -> connectWIFI()
+        connectionManager.stopListening()
     }
 
     override fun onRequestPermissionsResult(
@@ -98,6 +111,7 @@ class MainActivity : AppCompatActivity(), ConnectionManager.ConnectionStateCallb
 
     override fun onConnectionSuccessful(connectionMode: ConnectionManager.Mode) {
         qrscanner.stop()
+        connectionManager.stopListening()
         Logger.log("MAIN", "Connection successful $connectionMode")
 
         val intent = Intent(this, StreamActivity::class.java)
@@ -110,6 +124,11 @@ class MainActivity : AppCompatActivity(), ConnectionManager.ConnectionStateCallb
                 // If usb connection failed try again over wifi
                 connectWIFI()
                 Toast.makeText(this, "Connection failed. Try in WiFi mode or restart app", Toast.LENGTH_LONG).show()
+            } else if (connectionMode == ConnectionManager.Mode.WIFI && hasWifiConnection()) {
+                // Manual / QR connection failed: let the user try again without restarting the app
+                Logger.log("MAIN", "Error: Cannot connect over WiFi")
+                Toast.makeText(this, "Connection failed. Check the IP address / port and that the Windows client is running", Toast.LENGTH_LONG).show()
+                connectWIFI()
             } else {
                 isConnecting = false
                 qrscanner.stop()
@@ -202,5 +221,71 @@ class MainActivity : AppCompatActivity(), ConnectionManager.ConnectionStateCallb
         // Start the QRScanner so it can scan the image frames received from the camera
         // Actual WIFI connection is tried only on scan success
         qrscanner.start()
+
+        // Also wait for the PC to connect to us (IP typed in the Windows client, DroidCam style)
+        connectionManager.startListening()
+        updateConnectionInfo()
+    }
+
+    /**
+     * IPv4 address of this phone on the WiFi network, or null if not connected to WiFi
+     */
+    private fun getWifiIpAddress(): String? {
+        val connectivityManager = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivityManager.activeNetwork ?: return null
+        val linkProperties = connectivityManager.getLinkProperties(network) ?: return null
+        return linkProperties.linkAddresses
+            .map { it.address }
+            .firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
+            ?.hostAddress
+    }
+
+    private fun updateConnectionInfo() {
+        val ip = getWifiIpAddress()
+        viewBinding.connectionInfo.text = if (ip != null && hasWifiConnection()) {
+            "WiFi IP: $ip\nPort: ${ConnectionManager.LISTEN_PORT}"
+        } else {
+            "Not connected to WiFi"
+        }
+    }
+
+    private fun showManualConnectDialog() {
+        val prefs = getSharedPreferences("manual_connect", Context.MODE_PRIVATE)
+        val binding = DialogManualConnectBinding.inflate(layoutInflater)
+
+        val phoneIp = getWifiIpAddress()
+        binding.phoneAddress.text = if (phoneIp != null) "$phoneIp : ${ConnectionManager.LISTEN_PORT}" else "Not connected to WiFi"
+
+        binding.pcAddress.setText(prefs.getString("pc_ip", ""))
+        binding.pcPort.setText(prefs.getInt("pc_port", 6969).toString())
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Connect with IP")
+            .setView(binding.root)
+            .setPositiveButton("Connect", null) // Listener set below so the dialog stays open on invalid input
+            .setNegativeButton("Cancel", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val ip = binding.pcAddress.text?.toString()?.trim() ?: ""
+                val port = binding.pcPort.text?.toString()?.trim()?.toIntOrNull()
+
+                binding.pcAddressLayout.error = if (ip.matches(ipv4Regex)) null else "Invalid IP address"
+                binding.pcPortLayout.error = if (port != null && port in 1..65535) null else "Invalid port"
+
+                if (port != null && binding.pcAddressLayout.error == null && binding.pcPortLayout.error == null) {
+                    prefs.edit().putString("pc_ip", ip).putInt("pc_port", port).apply()
+
+                    qrscanner.stop()
+                    Logger.log("MAIN", "Manual connection to $ip:$port")
+                    Toast.makeText(this, "Connecting to $ip:$port...", Toast.LENGTH_SHORT).show()
+                    connectionManager.connect(ip, port)
+                    dialog.dismiss()
+                }
+            }
+        }
+
+        dialog.show()
     }
 }
